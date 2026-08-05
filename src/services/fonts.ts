@@ -20,7 +20,23 @@ export async function loadManifest(): Promise<FontEntry[]> {
   const res = await fetch(`${BASE}fonts/fonts.json`)
   if (!res.ok) throw new Error(`fonts.json not found (${res.status})`)
   const data = (await res.json()) as FontManifest
-  return data.fonts ?? []
+  const fonts = data.fonts ?? []
+  // Private/licensed fonts (commercial families) live in a gitignored manifest
+  // that only exists in the cPanel build — never in the public GitHub repo.
+  // Load it opportunistically; a 404 on the public build is expected and silent.
+  const priv = await loadPrivateManifest()
+  return priv.length ? [...priv, ...fonts] : fonts
+}
+
+async function loadPrivateManifest(): Promise<FontEntry[]> {
+  try {
+    const res = await fetch(`${BASE}fonts/private.json`)
+    if (!res.ok) return []
+    const data = (await res.json()) as FontManifest
+    return data.fonts ?? []
+  } catch {
+    return []
+  }
 }
 
 export async function loadGoogleCatalog(): Promise<GoogleFontMeta[]> {
@@ -111,4 +127,81 @@ export async function ensureGoogleFont(
     weights.map((w) => document.fonts.load(`${w} 48px '${family}'`))
   ).catch(() => {})
   await document.fonts.ready
+}
+
+// --- Export embedding ------------------------------------------------------
+// The runtime <link> to fonts.googleapis.com is CROSS-ORIGIN, so the
+// rasterizer (snapdom / html-to-image) can't read its @font-face rules and the
+// exported PNG falls back to a default font. Fix: fetch the CSS + the woff2
+// binaries (both CORS-enabled) and inject a SAME-ORIGIN <style> with the fonts
+// inlined as data: URIs, which the rasterizer can bake in. Bundled/private
+// fonts are already same-origin, so they never need this.
+
+function arrayBufferToBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf)
+  let bin = ''
+  const CHUNK = 0x8000
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
+  }
+  return btoa(bin)
+}
+
+const embedded = new Map<string, Promise<void>>()
+
+/** Inline a Google font same-origin (as data: URIs) so it embeds on export. */
+export function embedGoogleFont(family: string, weights: number[] = [400, 700]): Promise<void> {
+  const uniq = [...new Set(weights)].sort((a, b) => a - b)
+  const key = `${family}:${uniq.join(',')}`
+  const cached = embedded.get(key)
+  if (cached) return cached
+  const run = (async () => {
+    const enc = family.replace(/\s+/g, '+')
+    const withWeights = `https://fonts.googleapis.com/css2?family=${enc}:wght@${uniq.join(
+      ';'
+    )}&display=swap`
+    const bare = `https://fonts.googleapis.com/css2?family=${enc}&display=swap`
+    let css = ''
+    try {
+      const r = await fetch(withWeights)
+      css = r.ok ? await r.text() : await (await fetch(bare)).text()
+    } catch {
+      css = await (await fetch(bare)).text()
+    }
+    const urls = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)].map(
+      (m) => m[1]
+    )
+    const pairs = await Promise.all(
+      urls.map(async (u) => {
+        const buf = await fetch(u).then((r) => r.arrayBuffer())
+        return [u, `data:font/woff2;base64,${arrayBufferToBase64(buf)}`] as const
+      })
+    )
+    for (const [u, data] of pairs) css = css.split(u).join(data)
+    injectFaceCss(`embed:${family}`, css)
+    await Promise.all(uniq.map((w) => document.fonts.load(`${w} 48px '${family}'`))).catch(() => {})
+    await document.fonts.ready
+  })().catch((err) => {
+    // Don't cache a failure — allow a later export to retry.
+    embedded.delete(key)
+    console.warn('[export] font embed failed for', family, err)
+  })
+  embedded.set(key, run)
+  return run
+}
+
+/** Map each font-family used inside `node` to the set of font-weights it uses. */
+export function collectFontUsage(node: HTMLElement): Map<string, Set<number>> {
+  const usage = new Map<string, Set<number>>()
+  const add = (el: Element) => {
+    const cs = getComputedStyle(el)
+    const first = (cs.fontFamily || '').split(',')[0].trim().replace(/^["']|["']$/g, '')
+    if (!first) return
+    const weight = parseInt(cs.fontWeight, 10) || 400
+    if (!usage.has(first)) usage.set(first, new Set())
+    usage.get(first)!.add(weight)
+  }
+  add(node)
+  node.querySelectorAll('*').forEach(add)
+  return usage
 }

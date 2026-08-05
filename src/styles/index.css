@@ -1207,11 +1207,75 @@ input {
   inset: 0;
 }
 
-/* Two floating buttons at the bottom-right, stacked: ⋮ menu on top, Copy below */
+/* Mobile font quick-switch strip, docked full-width at the bottom. */
+.fontstrip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  padding-bottom: max(var(--s2), env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg-2) 86%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+}
+.fontstrip-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--s2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.fontstrip-scroll::-webkit-scrollbar {
+  display: none;
+}
+.fchip {
+  flex: 0 0 auto;
+  height: 40px;
+  max-width: 168px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: transform 0.1s var(--ease), border-color 0.12s var(--ease);
+}
+.fchip:active {
+  transform: scale(0.95);
+}
+.fchip.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.fchip-more {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+/* Two floating buttons at the bottom-right, stacked: ⋮ menu on top, Copy below.
+   Lifted to sit above the font strip. */
 .mfab-stack {
   position: absolute;
   right: 16px;
-  bottom: max(6px, env(safe-area-inset-bottom));
+  bottom: calc(env(safe-area-inset-bottom) + 62px);
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -1263,7 +1327,7 @@ input {
 .mmenu {
   position: fixed;
   right: 16px;
-  bottom: calc(env(safe-area-inset-bottom) + 16px + 52px + 12px);
+  bottom: calc(env(safe-area-inset-bottom) + 62px + 52px + 12px);
   z-index: 25;
   width: 56px;
   max-height: 64vh;

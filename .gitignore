@@ -13,3 +13,11 @@ node_modules/.tmp
 # Local tooling / assistant artifacts — never commit
 .claude/
 docs/superpowers/
+
+# Private / licensed commercial fonts — cPanel build only, NEVER commit.
+# Binaries, the private manifest, and the local build script all stay off GitHub.
+public/fonts/_private/
+public/fonts/private.json
+scripts/build_private_fonts.py
+# Packaged cPanel build (bundles the licensed fonts) — never commit
+storytype-cpanel.zip

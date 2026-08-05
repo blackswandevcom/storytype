@@ -73,6 +73,7 @@ interface AppState {
   favorites: string[]
   loaded: Record<string, boolean>
   fontsReady: boolean
+  fontModalOpen: boolean
   base: BaseDefaults
   selection: SelectionStyle
   block: BlockStyle
@@ -85,6 +86,7 @@ interface AppState {
   toggleFavorite: (family: string) => void
   markLoaded: (family: string) => void
   setFontsReady: (v: boolean) => void
+  setFontModalOpen: (v: boolean) => void
   setBase: (patch: Partial<BaseDefaults>) => void
   setSelection: (patch: Partial<SelectionStyle>) => void
   setBlock: (patch: Partial<BlockStyle>) => void
@@ -153,6 +155,7 @@ export const useAppStore = create<AppState>()(
       favorites: [],
       loaded: {},
       fontsReady: false,
+      fontModalOpen: false,
       base: { ...DEFAULT_BASE },
       selection: { ...DEFAULT_SELECTION },
       block: { ...DEFAULT_BLOCK },
@@ -171,6 +174,7 @@ export const useAppStore = create<AppState>()(
         })),
       markLoaded: (family) => set((s) => ({ loaded: { ...s.loaded, [family]: true } })),
       setFontsReady: (fontsReady) => set({ fontsReady }),
+      setFontModalOpen: (fontModalOpen) => set({ fontModalOpen }),
       setBase: (patch) => set((s) => ({ base: { ...s.base, ...patch } })),
       setSelection: (patch) => set((s) => ({ selection: { ...s.selection, ...patch } })),
       setBlock: (patch) => set((s) => ({ block: { ...s.block, ...patch } })),

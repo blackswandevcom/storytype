@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { canvasToBlob, exportPng, renderToCanvas, trimTransparent } from '../../services/export'
+import { collectFontUsage, embedGoogleFont } from '../../services/fonts'
 import { copyImage, downloadImage, isIOS, shareImage } from '../../services/share'
 import { useT } from '../../i18n'
 import { useAppStore } from '../../store/useStore'
@@ -11,6 +12,33 @@ import { playDing } from '../../utils/sound'
 // Read the export scale lazily at call time so it always reflects the latest store value.
 function getScale(): number {
   return useAppStore.getState().export.scale
+}
+
+/**
+ * Make sure every font used in the capture is embeddable same-origin before we
+ * rasterize. Bundled/private fonts already are; Google fonts (loaded via a
+ * cross-origin <link>) get inlined as data: URIs so they bake into the PNG
+ * instead of falling back to a default font.
+ */
+async function ensureFontsEmbeddable(node: HTMLElement): Promise<void> {
+  const { fonts, googleFonts } = useAppStore.getState()
+  const bundled = new Set(fonts.map((f) => f.family))
+  const jobs: Promise<void>[] = []
+  for (const [family, weights] of collectFontUsage(node)) {
+    if (bundled.has(family)) continue // same-origin already
+    const meta = googleFonts.find((g) => g.family === family)
+    const available = meta
+      ? meta.variants.map((v) => parseInt(v, 10)).filter((n) => !Number.isNaN(n))
+      : []
+    const used = [...weights].filter((w) => !available.length || available.includes(w))
+    const finalWeights = used.length
+      ? used
+      : available.length
+        ? [available.includes(400) ? 400 : available[0]]
+        : [400]
+    jobs.push(embedGoogleFont(family, finalWeights))
+  }
+  await Promise.all(jobs)
 }
 
 interface ExportApi {
@@ -54,6 +82,7 @@ export function ExportProvider({
     setToast(t('export.rendering')) // persistent loading toast — iOS can lag before the save/share panel
     try {
       blurActiveEditable()
+      await ensureFontsEmbeddable(node)
       const { blob } = await exportPng(node, { scale: getScale() })
       if (ios) {
         const shared = await shareImage(blob)
@@ -86,6 +115,7 @@ export function ExportProvider({
     const scale = getScale()
     copyImage(async () => {
       blurActiveEditable()
+      await ensureFontsEmbeddable(node)
       let canvas = await renderToCanvas(node, scale)
       canvas = trimTransparent(canvas, Math.round(scale))
       return canvasToBlob(canvas)

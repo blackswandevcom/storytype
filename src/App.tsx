@@ -12,6 +12,8 @@ import { Seg } from './components/ui'
 import { ExportProvider } from './components/export/ExportProvider'
 import { ExportBar } from './components/export/ExportActions'
 import { MobileControls } from './components/MobileControls'
+import { FontStrip } from './components/FontStrip'
+import { FontModal } from './components/FontModal'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { useAppStore } from './store/useStore'
 import type { Lang } from './store/useStore'
@@ -116,7 +118,10 @@ export default function App() {
           <ExportProvider captureRef={captureRef}>
             <Stage captureRef={captureRef} />
             {isMobile ? (
-              <MobileControls />
+              <>
+                <FontStrip />
+                <MobileControls />
+              </>
             ) : (
               <aside className="panel">
                 <div className="panel-toolbar">
@@ -141,6 +146,7 @@ export default function App() {
             )}
           </ExportProvider>
         </main>
+        <FontModal />
         <UpdatePrompt />
       </div>
     </LexicalComposer>
