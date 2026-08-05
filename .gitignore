@@ -21,3 +21,6 @@ public/fonts/private.json
 scripts/build_private_fonts.py
 # Packaged cPanel build (bundles the licensed fonts) — never commit
 storytype-cpanel.zip
+
+# Server credentials — NEVER commit
+.sftp.txt

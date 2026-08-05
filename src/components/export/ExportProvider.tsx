@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { canvasToBlob, exportPng, renderToCanvas, trimTransparent } from '../../services/export'
-import { collectFontUsage, embedGoogleFont } from '../../services/fonts'
+import { collectFontUsage, embedBundledFont, embedGoogleFont } from '../../services/fonts'
 import { copyImage, downloadImage, isIOS, shareImage } from '../../services/share'
 import { useT } from '../../i18n'
 import { useAppStore } from '../../store/useStore'
@@ -15,17 +15,23 @@ function getScale(): number {
 }
 
 /**
- * Make sure every font used in the capture is embeddable same-origin before we
- * rasterize. Bundled/private fonts already are; Google fonts (loaded via a
- * cross-origin <link>) get inlined as data: URIs so they bake into the PNG
- * instead of falling back to a default font.
+ * Make sure every font used in the capture is inlined as data: URIs before we
+ * rasterize. This is required on iOS Safari, which ignores fonts referenced by
+ * url() inside the capture SVG — even same-origin bundled ones — and falls back
+ * to Times New Roman otherwise. Bundled/private fonts get their local woff2
+ * inlined; Google fonts (loaded via a cross-origin <link>) get fetched and
+ * inlined the same way.
  */
 async function ensureFontsEmbeddable(node: HTMLElement): Promise<void> {
   const { fonts, googleFonts } = useAppStore.getState()
-  const bundled = new Set(fonts.map((f) => f.family))
+  const bundled = new Map(fonts.map((f) => [f.family, f]))
   const jobs: Promise<void>[] = []
   for (const [family, weights] of collectFontUsage(node)) {
-    if (bundled.has(family)) continue // same-origin already
+    const local = bundled.get(family)
+    if (local) {
+      jobs.push(embedBundledFont(local, [...weights]))
+      continue
+    }
     const meta = googleFonts.find((g) => g.family === family)
     const available = meta
       ? meta.variants.map((v) => parseInt(v, 10)).filter((n) => !Number.isNaN(n))

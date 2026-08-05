@@ -130,12 +130,18 @@ export async function ensureGoogleFont(
 }
 
 // --- Export embedding ------------------------------------------------------
-// The runtime <link> to fonts.googleapis.com is CROSS-ORIGIN, so the
-// rasterizer (snapdom / html-to-image) can't read its @font-face rules and the
-// exported PNG falls back to a default font. Fix: fetch the CSS + the woff2
-// binaries (both CORS-enabled) and inject a SAME-ORIGIN <style> with the fonts
-// inlined as data: URIs, which the rasterizer can bake in. Bundled/private
-// fonts are already same-origin, so they never need this.
+// The rasterizer (snapdom / html-to-image) captures by serializing the DOM into
+// an SVG <foreignObject> and drawing that to a canvas. Two problems:
+//
+//  1. Google fonts load via a CROSS-ORIGIN <link> to fonts.googleapis.com, whose
+//     @font-face rules the rasterizer can't read.
+//  2. iOS Safari does NOT apply fonts referenced by url() inside the SVG image —
+//     even SAME-ORIGIN bundled ones — so the PNG falls back to Times New Roman.
+//
+// Fix for both: fetch the woff2 binaries and inject a same-origin <style> with
+// the fonts inlined as data: URIs. Once the bytes live in the @font-face rule
+// itself, every rasterizer on every platform bakes them in. So we embed BOTH
+// Google fonts (CORS-enabled fetch) and bundled/private fonts (local fetch).
 
 function arrayBufferToBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf)
@@ -148,6 +154,50 @@ function arrayBufferToBase64(buf: ArrayBuffer): string {
 }
 
 const embedded = new Map<string, Promise<void>>()
+
+/**
+ * Inline a bundled/private/url font as data: URIs so it embeds on export even on
+ * iOS Safari (which ignores url()-referenced fonts inside the capture SVG).
+ * Embeds every file whose weight is used (both Arabic + Latin subsets so mixed
+ * text keeps working), falling back to the whole family if nothing matches.
+ */
+export function embedBundledFont(font: FontEntry, weights: number[] = [400, 700]): Promise<void> {
+  const uniq = [...new Set(weights)].sort((a, b) => a - b)
+  const key = `bundled:${font.family}:${uniq.join(',')}`
+  const cached = embedded.get(key)
+  if (cached) return cached
+  const run = (async () => {
+    let files = font.files.filter((f) => uniq.includes(f.weight))
+    if (!files.length) files = font.files.filter((f) => f.weight === 400)
+    if (!files.length) files = font.files
+    const rules = await Promise.all(
+      files.map(async (f) => {
+        const url = /^https?:/.test(f.src) ? f.src : `${BASE}${f.src}`
+        const buf = await fetch(url).then((r) => r.arrayBuffer())
+        const data = `data:font/woff2;base64,${arrayBufferToBase64(buf)}`
+        return `@font-face{font-family:'${font.family}';src:url('${data}') format('${formatKeyword(
+          f.format
+        )}');font-weight:${faceWeight(font, f)};font-style:${f.style};font-display:swap;${rangeFor(
+          f
+        )}}`
+      })
+    )
+    injectFaceCss(`embed:${font.family}`, rules.join('\n'))
+    await Promise.all(
+      files.map((f) =>
+        document.fonts.load(
+          `${f.style === 'italic' ? 'italic ' : ''}${f.weight} 48px '${font.family}'`
+        )
+      )
+    ).catch(() => {})
+    await document.fonts.ready
+  })().catch((err) => {
+    embedded.delete(key)
+    console.warn('[export] bundled font embed failed for', font.family, err)
+  })
+  embedded.set(key, run)
+  return run
+}
 
 /** Inline a Google font same-origin (as data: URIs) so it embeds on export. */
 export function embedGoogleFont(family: string, weights: number[] = [400, 700]): Promise<void> {
