@@ -1,8 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import {
-  DotsThreeVertical,
   Copy,
   X,
   TextAa,
@@ -24,6 +22,7 @@ import { useAppStore } from '../store/useStore'
 import type { Lang } from '../store/useStore'
 import { Seg } from './ui'
 import { QualityContent } from './QualityButton'
+import { ForceUpdateButton } from './ForceUpdateButton'
 import { useResetStyles } from '../hooks/useResetStyles'
 import { useExport } from './export/ExportProvider'
 import { TextSection } from './sections/TextSection'
@@ -36,9 +35,9 @@ import { OutlineSection } from './sections/OutlineSection'
 import { CanvasSection } from './sections/CanvasSection'
 import { PresetsSection } from './sections/PresetsSection'
 
-const SZ = 20
+const SZ = 19
 
-interface MenuItem {
+interface DockItem {
   key: string
   icon: ReactNode
   label: string
@@ -63,74 +62,35 @@ function LanguageContent() {
   )
 }
 
-/** Small, semi-transparent popover that opens to the LEFT of a menu item with a
- * tail on its right edge — so the canvas stays visible while you adjust. */
-function GroupPopover({
-  anchorRect,
-  title,
-  onClose,
-  children
-}: {
-  anchorRect: DOMRect
-  title: string
-  onClose: () => void
-  children: ReactNode
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [layout, setLayout] = useState<{ top: number; tailTop: number } | null>(null)
-
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const h = el.offsetHeight
-    const M = 10
-    const itemCenter = anchorRect.top + anchorRect.height / 2
-    let top = itemCenter - h / 2
-    top = Math.max(M, Math.min(top, window.innerHeight - h - M))
-    const tailTop = Math.max(16, Math.min(itemCenter - top, h - 16))
-    setLayout({ top, tailTop })
-  }, [anchorRect, children])
-
-  const right = Math.round(window.innerWidth - anchorRect.left + 12)
-
-  return createPortal(
-    <>
-      <div className="mpop-backdrop" onClick={onClose} />
-      <div
-        ref={ref}
-        className="mpop"
-        style={{ right, top: layout ? layout.top : -9999, visibility: layout ? 'visible' : 'hidden' }}
-      >
-        <div className="mpop-tail" style={{ top: (layout?.tailTop ?? 20) - 9 }} />
-        <div className="mpop-body">
-          <div className="popover-title">{title}</div>
-          {children}
-        </div>
+/** Quality + app/update maintenance, grouped under the gear. */
+function SettingsContent() {
+  const t = useT()
+  return (
+    <div className="settings-content">
+      <div className="settings-group">
+        <div className="settings-label">{t('export.resolution')}</div>
+        <QualityContent />
       </div>
-    </>,
-    document.body
+      <div className="settings-group">
+        <div className="settings-label">{t('update.title')}</div>
+        <ForceUpdateButton />
+      </div>
+    </div>
   )
 }
 
-/** Mobile: two floating buttons (⋮ menu + Copy). The ⋮ opens a vertical,
- * scrollable strip of setting-group icons rising above it; tapping one opens
- * that group as a small translucent popover. */
+/**
+ * Mobile toolbar: a always-visible horizontal dock of setting groups sitting
+ * directly above the font strip. Tapping a group opens a translucent panel
+ * anchored to the bottom, so the artwork stays visible while it is adjusted.
+ */
 export function MobileControls() {
   const t = useT()
   const { busy, ios, onCopy, onSave } = useExport()
   const resetStyles = useResetStyles()
-  const dotsRef = useRef<HTMLButtonElement>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [menuBottom, setMenuBottom] = useState(80)
-  const [active, setActive] = useState<{ key: string; rect: DOMRect } | null>(null)
+  const [openKey, setOpenKey] = useState<string | null>(null)
 
-  function openMenu() {
-    const r = dotsRef.current?.getBoundingClientRect()
-    if (r) setMenuBottom(window.innerHeight - r.top + 10)
-    setMenuOpen(true)
-  }
-
-  const items: MenuItem[] = [
+  const items: DockItem[] = [
     { key: 'text', icon: <TextAa size={SZ} />, label: t('section.text'), content: <TextSection /> },
     { key: 'layout', icon: <Rows size={SZ} />, label: t('section.layout'), content: <LayoutSection /> },
     { key: 'colorFill', icon: <PaintBucket size={SZ} />, label: t('section.colorFill'), content: <ColorFillSection /> },
@@ -140,81 +100,69 @@ export function MobileControls() {
     { key: 'outline', icon: <Circle size={SZ} />, label: t('section.outline'), content: <OutlineSection /> },
     { key: 'canvas', icon: <Checkerboard size={SZ} />, label: t('section.canvas'), content: <CanvasSection /> },
     { key: 'presets', icon: <Bookmarks size={SZ} />, label: t('section.presets'), content: <PresetsSection /> },
-    { key: 'quality', icon: <GearSix size={SZ} />, label: t('export.resolution'), content: <QualityContent /> },
     { key: 'language', icon: <Translate size={SZ} />, label: t('language'), content: <LanguageContent /> },
+    { key: 'settings', icon: <GearSix size={SZ} />, label: t('dock.label'), content: <SettingsContent /> },
     { key: 'save', icon: <DownloadSimple size={SZ} />, label: ios ? t('export.saveIos') : t('export.save'), onActivate: onSave },
     { key: 'reset', icon: <ArrowCounterClockwise size={SZ} />, label: t('reset'), onActivate: resetStyles }
   ]
 
-  const activeItem = active ? items.find((i) => i.key === active.key) : null
-
-  function closeAll() {
-    setActive(null)
-    setMenuOpen(false)
-  }
+  const active = openKey ? items.find((i) => i.key === openKey) : null
 
   return (
     <>
-      {menuOpen && (
-        <>
-          <div className="mmenu-backdrop" onClick={closeAll} />
-          <nav className="mmenu" style={{ bottom: menuBottom }} aria-label={t('dock.label')}>
-            <div className="mmenu-head">
-              <button type="button" className="mmenu-close" onClick={closeAll} aria-label={t('export.close')}>
-                <X size={15} weight="bold" />
-              </button>
-            </div>
-            <div className="mmenu-list">
-              {items.map((it) => (
-                <button
-                  key={it.key}
-                  type="button"
-                  className={active?.key === it.key ? 'mmenu-item active' : 'mmenu-item'}
-                  title={it.label}
-                  aria-label={it.label}
-                  onClick={(e) => {
-                    if (it.onActivate) {
-                      it.onActivate()
-                      setActive(null)
-                    } else {
-                      setActive({ key: it.key, rect: e.currentTarget.getBoundingClientRect() })
-                    }
-                  }}
-                >
-                  {it.icon}
-                </button>
-              ))}
-            </div>
-          </nav>
-        </>
+      {active?.content && (
+        <section className="msheet" aria-label={active.label}>
+          <div className="msheet-head">
+            <span className="msheet-title">{active.label}</span>
+            <button
+              type="button"
+              className="msheet-close"
+              onClick={() => setOpenKey(null)}
+              aria-label={t('export.close')}
+            >
+              <X size={14} weight="bold" />
+            </button>
+          </div>
+          <div className="msheet-body">{active.content}</div>
+        </section>
       )}
 
-      {active && activeItem?.content && (
-        <GroupPopover anchorRect={active.rect} title={activeItem.label} onClose={() => setActive(null)}>
-          {activeItem.content}
-        </GroupPopover>
-      )}
-
-      <div className="mfab-stack">
+      <nav className="mdock" aria-label={t('dock.label')}>
+        <div className="mdock-scroll">
+          {items.map((it) => (
+            <button
+              key={it.key}
+              type="button"
+              className={openKey === it.key ? 'mdock-item active' : 'mdock-item'}
+              title={it.label}
+              aria-label={it.label}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (it.onActivate) {
+                  it.onActivate()
+                  setOpenKey(null)
+                } else {
+                  setOpenKey((k) => (k === it.key ? null : it.key))
+                }
+              }}
+            >
+              {it.icon}
+              <span className="mdock-label">{it.label}</span>
+            </button>
+          ))}
+        </div>
         <button
-          ref={dotsRef}
           type="button"
-          className={menuOpen ? 'mfab-btn mfab-btn--menu active' : 'mfab-btn mfab-btn--menu'}
-          onClick={() => (menuOpen ? closeAll() : openMenu())}
-          aria-label={t('dock.label')}
-        >
-          <DotsThreeVertical size={28} weight="bold" />
-        </button>
-        <button
-          type="button"
-          className="mfab-btn mfab-btn--primary"
+          className="mdock-copy"
           disabled={busy}
+          onMouseDown={(e) => e.preventDefault()}
           onClick={onCopy}
           aria-label={t('export.copy')}
+          title={t('export.copy')}
         >
-          <Copy size={26} weight="bold" />
+          <Copy size={20} weight="bold" />
         </button>
-      </div>
+      </nav>
     </>
   )
 }

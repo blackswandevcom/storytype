@@ -3,6 +3,7 @@ import { GearSix } from '@phosphor-icons/react'
 import { useAppStore } from '../store/useStore'
 import { useT } from '../i18n'
 import { Popover, Seg } from './ui'
+import { ForceUpdateButton } from './ForceUpdateButton'
 
 /** Bare quality control (the segmented scale). The surrounding context — a
  * popover title or a toolbar label — names it, so this renders no label of its
@@ -46,6 +47,10 @@ export function QualityButton() {
       <Popover anchorRef={btnRef} open={open} onClose={() => setOpen(false)}>
         <div className="popover-title">{t('export.resolution')}</div>
         <QualityContent />
+        <div className="settings-label" style={{ marginTop: 12 }}>
+          {t('update.title')}
+        </div>
+        <ForceUpdateButton />
       </Popover>
     </>
   )

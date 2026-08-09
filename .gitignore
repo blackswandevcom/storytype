@@ -24,3 +24,7 @@ storytype-cpanel.zip
 
 # Server credentials — NEVER commit
 .sftp.txt
+
+# Local diagnostic harness — never commit
+diag.html
+devtools/

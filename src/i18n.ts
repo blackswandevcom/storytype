@@ -98,6 +98,9 @@ const en: Dict = {
   'toggle.enable': 'Enable',
   'dock.label': 'Settings',
   language: 'Language',
+  'update.title': 'App version',
+  'update.force': 'Force update',
+  'update.working': 'Updating…',
   'about.desc':
     'Type Persian or English, style it, and export a clean transparent PNG for your stories — free, and entirely in your browser.',
   'align.start': 'Start',
@@ -201,6 +204,9 @@ const fa: Dict = {
   'toggle.enable': 'فعال',
   'dock.label': 'تنظیمات',
   language: 'زبان',
+  'update.title': 'نسخهٔ برنامه',
+  'update.force': 'به‌روزرسانی اجباری',
+  'update.working': 'در حال به‌روزرسانی…',
   'about.desc':
     'فارسی یا انگلیسی بنویسید، استایلش کنید و یک PNG شفاف و تمیز برای استوری‌هایتان بگیرید — رایگان و کاملاً داخل مرورگر.',
   'align.start': 'ابتدا',

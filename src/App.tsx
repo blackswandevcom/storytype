@@ -20,6 +20,7 @@ import type { Lang } from './store/useStore'
 import { useT } from './i18n'
 import { ensureBundledFont, loadGoogleCatalog, loadManifest } from './services/fonts'
 import { useIsMobile } from './hooks/useIsMobile'
+import { useKeyboardInset } from './hooks/useKeyboardInset'
 
 const initialConfig: InitialConfigType = {
   namespace: 'StoryType',
@@ -39,6 +40,7 @@ export default function App() {
   const setFontsReady = useAppStore((s) => s.setFontsReady)
   const markLoaded = useAppStore((s) => s.markLoaded)
   const isMobile = useIsMobile()
+  useKeyboardInset()
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -118,10 +120,12 @@ export default function App() {
           <ExportProvider captureRef={captureRef}>
             <Stage captureRef={captureRef} />
             {isMobile ? (
-              <>
-                <FontStrip />
+              // One bottom stack: settings panel, tool dock, then the font strip.
+              // It shifts up by --kb so the keyboard never covers it.
+              <div className="mbottom">
                 <MobileControls />
-              </>
+                <FontStrip />
+              </div>
             ) : (
               <aside className="panel">
                 <div className="panel-toolbar">

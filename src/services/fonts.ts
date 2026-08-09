@@ -68,9 +68,35 @@ function rangeFor(f: FontFileEntry): string {
   return r ? `unicode-range:${r};` : ''
 }
 
+// A variable font's real axis range can be e.g. 100..1000, but the rasterizer's
+// @font-face parser only understands 2-3 digit range values and clamps them to
+// [100,900]. Given "100 1000" it fails to see a range at all, reads it as the
+// single weight 100, and then drops the face from the export because the text
+// asks for 700 — so the PNG silently falls back to Vazirmatn. Emitting a
+// clamped [100,900] range keeps rendering identical (the app never offers a
+// weight outside it) while staying parseable.
+const WEIGHT_MIN = 100
+const WEIGHT_MAX = 900
+
+function clampWeight(n: number): number {
+  return Math.max(WEIGHT_MIN, Math.min(WEIGHT_MAX, Math.round(n)))
+}
+
 function faceWeight(font: FontEntry, file: FontFileEntry): string {
   const wght = font.axes?.find((a) => a.tag === 'wght')
-  return font.variable && wght ? `${wght.min} ${wght.max}` : String(file.weight)
+  if (!(font.variable && wght)) return String(file.weight)
+  const min = clampWeight(wght.min)
+  const max = Math.max(min, clampWeight(wght.max))
+  return `${min} ${max}`
+}
+
+/** Rewrite `font-weight: <a> <b>` ranges in third-party CSS to a parseable form. */
+function normalizeFaceWeights(css: string): string {
+  return css.replace(/font-weight:\s*(\d+)\s+(\d+)\s*;/gi, (_m, a: string, b: string) => {
+    const min = clampWeight(parseInt(a, 10))
+    const max = Math.max(min, clampWeight(parseInt(b, 10)))
+    return `font-weight:${min} ${max};`
+  })
 }
 
 const injected = new Set<string>()
@@ -228,7 +254,7 @@ export function embedGoogleFont(family: string, weights: number[] = [400, 700]):
       })
     )
     for (const [u, data] of pairs) css = css.split(u).join(data)
-    injectFaceCss(`embed:${family}`, css)
+    injectFaceCss(`embed:${family}`, normalizeFaceWeights(css))
     await Promise.all(uniq.map((w) => document.fonts.load(`${w} 48px '${family}'`))).catch(() => {})
     await document.fonts.ready
   })().catch((err) => {

@@ -97,8 +97,8 @@ interface AppState {
 
 export const DEFAULT_SELECTION: SelectionStyle = {
   fontFamily: 'Vazirmatn',
-  fontSize: 72,
-  fontWeight: 700,
+  fontSize: 16,
+  fontWeight: 400,
   italic: false,
   underline: false,
   strike: false,
@@ -141,7 +141,7 @@ const DEFAULT_STAGE: StageStyle = { bg: 'dark', color: '#111318' }
 
 const DEFAULT_BASE: BaseDefaults = {
   fontFamily: 'Vazirmatn',
-  fontSize: 72,
+  fontSize: 16,
   color: '#ffffff'
 }
 
@@ -185,6 +185,16 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'storytype:settings',
+      // v2 introduced the 16px / regular defaults. `base` is persisted, so
+      // existing installs would otherwise keep the old 72px bold text.
+      version: 2,
+      migrate: (persisted, version) => {
+        const s = (persisted ?? {}) as Record<string, unknown>
+        if (version < 2) {
+          return { ...s, base: { ...DEFAULT_BASE } } as unknown as AppState
+        }
+        return s as unknown as AppState
+      },
       partialize: (s) => ({
         lang: s.lang,
         googleEnabled: s.googleEnabled,
