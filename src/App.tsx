@@ -47,13 +47,36 @@ export default function App() {
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr'
   }, [lang])
 
-  // Any pointer-down outside the text field drops the editor's focus, so tapping
-  // a control or dragging a slider never (re)opens the mobile keyboard. The
-  // keyboard only appears when the user taps directly into the text.
+  // Tapping a control or dragging a slider drops the editor's focus, so the
+  // mobile keyboard never reopens behind the panels. Tapping the canvas itself
+  // does the opposite: it starts typing, so the user doesn't have to hunt for
+  // the placeholder.
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const target = e.target as Element | null
-      if (target && target.closest('.editable')) return
+      if (!target) return
+      if (target.closest('.editable')) return
+
+      // Anywhere on the canvas (but not the font-size slider) = start typing.
+      if (target.closest('.stage') && !target.closest('.vslider')) {
+        const editable = document.querySelector<HTMLElement>('.editable')
+        if (!editable) return
+        // The canvas isn't focusable, so the default mousedown action would
+        // immediately pull focus back to <body> and close the keyboard again.
+        e.preventDefault()
+        editable.focus()
+        // Drop the caret at the end so typing continues from existing text.
+        const sel = window.getSelection()
+        if (sel) {
+          const range = document.createRange()
+          range.selectNodeContents(editable)
+          range.collapse(false)
+          sel.removeAllRanges()
+          sel.addRange(range)
+        }
+        return
+      }
+
       const active = document.activeElement as HTMLElement | null
       if (active && (active.isContentEditable || active.classList.contains('editable'))) {
         active.blur()

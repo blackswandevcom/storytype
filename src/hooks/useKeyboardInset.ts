@@ -22,7 +22,12 @@ export function useKeyboardInset(): void {
         // Space hidden below the visual viewport = keyboard (plus any toolbar).
         const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
         // Ignore hairline rounding so the bar doesn't jitter while scrolling.
-        root.style.setProperty('--kb', inset > 24 ? `${Math.round(inset)}px` : '0px')
+        const open = inset > 24
+        root.style.setProperty('--kb', open ? `${Math.round(inset)}px` : '0px')
+        // iOS draws the autocorrect / spell-check bar *above* the keyboard and
+        // it is not part of visualViewport, so the bars need extra clearance.
+        if (open) root.setAttribute('data-kb', 'open')
+        else root.removeAttribute('data-kb')
       })
     }
 
@@ -34,6 +39,7 @@ export function useKeyboardInset(): void {
       vv.removeEventListener('resize', apply)
       vv.removeEventListener('scroll', apply)
       root.style.removeProperty('--kb')
+      root.removeAttribute('data-kb')
     }
   }, [])
 }

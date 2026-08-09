@@ -20,6 +20,18 @@
   --accent-2: #5f6dff;
   --accent-soft: rgba(124, 140, 255, 0.16);
 
+  /* Glass — iOS-style translucent chrome. A light tint plus a saturating blur
+     lets the artwork read through; the stroke/highlight give it an edge so it
+     still separates from the canvas. Keep the tint low: a heavy tint over a
+     dark canvas just reads as an opaque slab. */
+  --glass: rgba(20, 20, 27, 0.44);
+  --glass-strong: rgba(20, 20, 27, 0.55);
+  --glass-fx: saturate(180%) blur(24px);
+  --glass-stroke: rgba(255, 255, 255, 0.14);
+  --glass-fill: rgba(255, 255, 255, 0.08);
+  --glass-fill-active: rgba(255, 255, 255, 0.16);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
   /* Spacing — 4px grid */
   --s1: 4px;
   --s2: 8px;
@@ -1221,17 +1233,22 @@ input {
   flex-direction: column;
   transition: bottom 0.18s var(--ease);
 }
+/* Clear iOS's autocorrect strip, which floats above the keyboard and is not
+   reported by visualViewport — without this the font strip hides behind it. */
+html[data-kb='open'] .mbottom {
+  bottom: calc(var(--kb, 0px) + 50px);
+}
 
 /* Translucent settings panel — deliberately see-through so the artwork
    underneath stays visible while colors and effects are adjusted. */
 .msheet {
   margin: 0 var(--s2) var(--s2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-stroke);
   border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--bg-2) 68%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-  box-shadow: var(--shadow-pop);
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-fx);
+  backdrop-filter: var(--glass-fx);
+  box-shadow: var(--shadow-pop), var(--glass-highlight);
   overflow: hidden;
   animation: msheet-in 0.16s var(--ease);
 }
@@ -1251,7 +1268,7 @@ input {
   justify-content: space-between;
   gap: var(--s2);
   padding: var(--s2) var(--s3);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--glass-stroke);
 }
 .msheet-title {
   font-size: 13px;
@@ -1293,10 +1310,10 @@ input {
   align-items: center;
   gap: var(--s2);
   padding: var(--s2) var(--s3);
-  background: color-mix(in srgb, var(--bg-2) 80%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-fx);
+  backdrop-filter: var(--glass-fx);
+  border-top: 1px solid var(--glass-stroke);
 }
 .mdock-scroll {
   flex: 1;
@@ -1333,7 +1350,7 @@ input {
   transform: scale(0.95);
 }
 .mdock-item.active {
-  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
   border-color: var(--accent);
   color: var(--text);
 }
@@ -1370,10 +1387,10 @@ input {
   gap: var(--s2);
   padding: var(--s2) var(--s3);
   padding-bottom: max(var(--s2), env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--bg-2) 86%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-fx);
+  backdrop-filter: var(--glass-fx);
+  border-top: 1px solid var(--glass-stroke);
 }
 .fontstrip-scroll {
   flex: 1;
@@ -1394,8 +1411,8 @@ input {
   max-width: 168px;
   padding: 0 14px;
   border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  background: var(--panel);
+  border: 1px solid var(--glass-stroke);
+  background: var(--glass-fill);
   color: var(--text);
   font-size: 15px;
   line-height: 1;
@@ -1410,7 +1427,7 @@ input {
 }
 .fchip.active {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
   box-shadow: 0 0 0 1px var(--accent) inset;
 }
 .fchip-more {
