@@ -101,11 +101,35 @@ function normalizeFaceWeights(css: string): string {
 
 const injected = new Set<string>()
 
-function injectFaceCss(family: string, css: string) {
+/** Inlined (data: URI) faces per family, replayed straight into the capture. */
+const embeddedCss = new Map<string, string>()
+
+function injectFaceCss(key: string, css: string) {
   const el = document.createElement('style')
-  el.setAttribute('data-font', family)
+  el.setAttribute('data-font', key)
   el.textContent = css
   document.head.appendChild(el)
+  if (key.startsWith('embed:')) embeddedCss.set(key.slice('embed:'.length), css)
+}
+
+/**
+ * The inlined @font-face rules for `families`.
+ *
+ * The rasterizer finds fonts by scanning stylesheets and filtering them, and
+ * that filtering has silently dropped faces more than once — the PNG then falls
+ * back to a default font even though the page looks right. Handing it these
+ * rules directly makes the capture deterministic instead.
+ */
+export function embeddedFaceCssFor(families: Iterable<string>): string {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const family of families) {
+    if (seen.has(family)) continue
+    seen.add(family)
+    const css = embeddedCss.get(family)
+    if (css) out.push(css)
+  }
+  return out.join('\n')
 }
 
 /** Register a bundled/url font via @font-face and force-load it. Idempotent. */

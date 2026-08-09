@@ -6,6 +6,30 @@
 
 import { snapdom } from '@zumer/snapdom'
 import * as htmlToImage from 'html-to-image'
+import { collectFontUsage, embeddedFaceCssFor } from './fonts'
+
+/**
+ * Replay our own inlined @font-face rules into the capture.
+ *
+ * snapdom discovers fonts by scanning stylesheets and then filtering the rules
+ * it finds; that filter has dropped our faces repeatedly (a variable font's
+ * weight range, a Safari-only quirk) and the PNG silently falls back to a
+ * default font while the page itself looks correct. Appending the data: URI
+ * faces last — after snapdom has built `fontsCSS` — makes the outcome
+ * deterministic: our rules are always present and always win the cascade.
+ *
+ * The hook mutates the context in place because snapdom discards the return
+ * value of its `beforeRender` dispatch.
+ */
+function embeddedFontsPlugin(node: HTMLElement) {
+  const css = embeddedFaceCssFor(collectFontUsage(node).keys())
+  return {
+    name: 'storytype-embedded-fonts',
+    beforeRender(ctx: { fontsCSS?: string }) {
+      if (css) ctx.fontsCSS = `${ctx.fontsCSS ?? ''}\n${css}`
+    }
+  }
+}
 
 export interface ExportResult {
   blob: Blob
@@ -24,21 +48,19 @@ export async function renderToCanvas(
   scale: number
 ): Promise<HTMLCanvasElement> {
   await document.fonts.ready
+  const opts = { scale, embedFonts: true, plugins: [embeddedFontsPlugin(node)] }
   // 1) snapdom — omit backgroundColor => transparent.
   try {
     const api = snapdom as unknown as {
       toCanvas?: (el: HTMLElement, o?: Record<string, unknown>) => Promise<HTMLCanvasElement>
     }
     if (typeof api.toCanvas === 'function') {
-      return await api.toCanvas(node, { scale, embedFonts: true })
+      return await api.toCanvas(node, opts)
     }
     const capture = await (snapdom as unknown as (
       el: HTMLElement,
       o?: Record<string, unknown>
-    ) => Promise<{ toCanvas: () => Promise<HTMLCanvasElement> }>)(node, {
-      scale,
-      embedFonts: true
-    })
+    ) => Promise<{ toCanvas: () => Promise<HTMLCanvasElement> }>)(node, opts)
     return await capture.toCanvas()
   } catch (err) {
     console.warn('[export] snapdom failed, falling back to html-to-image', err)
