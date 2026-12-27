@@ -27,7 +27,7 @@ function buildId(): string {
   }
 }
 
-// Deployed at https://pigment.dev/storytype (GitHub Pages project path).
+// Deployed at https://blackswandevcom.github.io/storytype (GitHub Pages project path).
 // If you deploy at the domain root instead, change `base` to '/'.
 export default defineConfig({
   base: '/storytype/',

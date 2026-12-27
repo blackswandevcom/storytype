@@ -160,8 +160,8 @@ export default function App() {
                 <div className="panel-scroll">
                   <Controls />
                   <div className="app-footer">
-                    <a href="https://pigment.dev" target="_blank" rel="noreferrer">
-                      Pigment Development
+                    <a href="https://blackswandev.com" target="_blank" rel="noreferrer">
+                      BlackSwanDev
                     </a>
                     <span>
                       v{__APP_VERSION__} · build {__BUILD_ID__}

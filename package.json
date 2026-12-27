@@ -3,8 +3,8 @@
   "private": true,
   "version": "0.3.3",
   "type": "module",
-  "description": "Type Persian or English, style it richly, export as a tight transparent PNG for Instagram stories. By Pigment Development.",
-  "homepage": "https://pigment.dev/storytype",
+  "description": "Type Persian or English, style it richly, export as a tight transparent PNG for Instagram stories. By BlackSwanDev.",
+  "homepage": "https://blackswandevcom.github.io/storytype",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

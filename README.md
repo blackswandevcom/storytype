@@ -4,7 +4,7 @@
 
 **Type Persian or English, style it, and export a transparent PNG for your Instagram stories.**
 
-Free & open-source · runs entirely in your browser · by [Pigment Development](https://pigment.dev)
+Free & open-source · runs entirely in your browser · by [BlackSwanDev](https://blackswandev.com)
 
 </div>
 
@@ -96,13 +96,13 @@ GOOGLE_FONTS_API_KEY=xxxx npm run fetch:gfonts
 Google-served fonts render fine but may not embed perfectly on export — **bundled fonts
 are export-safe**.
 
-## Deploy to GitHub Pages / pigment.dev/storytype
+## Deploy to GitHub Pages / blackswandevcom.github.io/storytype
 
 `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to
 `main` (enable Pages → “GitHub Actions” in repo settings).
 
-To serve at **pigment.dev/storytype**: host the org site at `pigment.dev` and add this
-as a project repo named `storytype` — GitHub then serves it at `pigment.dev/storytype`,
+To serve at **blackswandevcom.github.io/storytype**: host the org site at `blackswandevcom.github.io` and add this
+as a project repo named `storytype` — GitHub then serves it at `blackswandevcom.github.io/storytype`,
 matching the Vite `base`.
 
 ## Tech
