@@ -5,6 +5,7 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
+import { ClipboardText } from '@phosphor-icons/react'
 import { $getRoot } from 'lexical'
 import { useAppStore } from '../store/useStore'
 import { hexToRgba } from '../utils/color'
@@ -12,6 +13,8 @@ import { useT } from '../i18n'
 import { SelectionStatePlugin } from '../editor/SelectionStatePlugin'
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, setFontSize } from '../editor/styleCommands'
 import { useCanvasGestures } from '../hooks/useCanvasGestures'
+import { insertText, PastePlugin } from '../editor/PastePlugin'
+import { useExport } from './export/ExportProvider'
 import { VerticalSlider } from './ui'
 
 const SOLID: Record<string, string> = { dark: '#0b0b0f', light: '#e9e9ee' }
@@ -178,10 +181,25 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
   const shift = useCaretFollow(stageRef, editing, [text, size, pos, ink, selection.fontSize])
   // The canvas shrinks for the keyboard or a panel; keep the text's centre on it.
   const clamp = (v: number, half: number) => Math.max(-half, Math.min(half, v))
-  const x = clamp(pos.x, Math.max(0, size.w / 2 - 16)) + shift.x
-  const y = clamp(pos.y, Math.max(0, size.h / 2 - 28)) + shift.y
+  const empty = !text
+  const x = (empty ? 0 : clamp(pos.x, Math.max(0, size.w / 2 - 16))) + shift.x
+  const y = (empty ? 0 : clamp(pos.y, Math.max(0, size.h / 2 - 28))) + shift.y
+
+  const { notify } = useExport()
+  async function onPaste() {
+    try {
+      const clip = await navigator.clipboard.readText()
+      if (clip.trim()) insertText(editor, clip)
+      else notify(t('paste.empty'))
+    } catch {
+      // The browser refused, or the user dismissed its own Paste prompt.
+      notify(t('paste.fail'))
+    }
+  }
 
   const boxStyle: CSSProperties = {
+    // On the box, not the editable: Lexical clears the editable's own text-align.
+    textAlign: block.textAlign,
     background: block.boxEnabled ? hexToRgba(block.boxColor, block.boxAlpha) : 'transparent',
     padding: block.boxEnabled ? block.boxPadding : 0,
     borderRadius: block.boxRadius,
@@ -199,14 +217,14 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
 
   const editableStyle: CSSProperties = {
     // Cancel the line box's dead space so the box hugs the glyphs evenly.
-    marginTop: -ink.top,
-    marginBottom: -ink.bottom,
+    // (Empty: just cancel the padding of `.stage.empty .editable`.)
+    marginTop: empty ? -28 : -ink.top,
+    marginBottom: empty ? -28 : -ink.bottom,
     fontFamily: `'${base.fontFamily}', 'Vazirmatn', sans-serif`,
     fontSize: base.fontSize,
     color: base.color,
     lineHeight: block.lineHeight,
     letterSpacing: block.letterSpacing,
-    textAlign: block.textAlign,
     ...(block.gradientEnabled
       ? {
           backgroundImage: `linear-gradient(${block.gradientAngle}deg, ${block.gradientFrom}, ${block.gradientTo})`,
@@ -222,7 +240,7 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
     block.direction === 'rtl' ? 'dir-rtl' : block.direction === 'ltr' ? 'dir-ltr' : 'dir-auto'
 
   return (
-    <div className={editing ? 'stage editing' : 'stage'} ref={stageRef} {...handlers}>
+    <div className={`stage${editing ? ' editing' : ''}${empty ? ' empty' : ''}`} ref={stageRef} {...handlers}>
       <div
         className={stage.bg === 'checker' ? 'stage-bg checker' : 'stage-bg'}
         style={bgColor ? { backgroundColor: bgColor } : undefined}
@@ -251,6 +269,17 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
             />
           </div>
         </div>
+        {empty && !panel && (
+          <button
+            type="button"
+            className="paste-btn"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onPaste}
+          >
+            <ClipboardText size={18} />
+            {t('paste')}
+          </button>
+        )}
         {/* Outside .capture, so the frame is never part of the exported image. */}
         {text.trim() && !editing && !panel && (
           <div className="frame" aria-hidden="true">
@@ -261,6 +290,7 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
         )}
       </div>
       <HistoryPlugin />
+      <PastePlugin />
       <SelectionStatePlugin />
       <VerticalSlider
         value={selection.fontSize}

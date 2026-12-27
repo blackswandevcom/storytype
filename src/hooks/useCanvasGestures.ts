@@ -24,7 +24,7 @@ interface Gesture {
   onText: boolean
 }
 
-const isControl = (t: Element) => !!t.closest('.vslider')
+const isControl = (t: Element) => !!t.closest('.vslider, .paste-btn')
 const inText = (t: Element) => !!t.closest('.editable')
 
 /** Put the caret where the user tapped, or at the end when they tapped beside the text. */

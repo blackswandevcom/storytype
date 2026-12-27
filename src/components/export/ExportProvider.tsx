@@ -52,6 +52,8 @@ interface ExportApi {
   ios: boolean
   onCopy: () => void
   onSave: () => void
+  /** Show a short message in the shared toast. */
+  notify: (msg: string) => void
 }
 
 const ExportCtx = createContext<ExportApi | null>(null)
@@ -133,7 +135,7 @@ export function ExportProvider({
       .finally(() => setBusy(false))
   }
 
-  const api = useMemo<ExportApi>(() => ({ busy, ios, onCopy, onSave }), [busy, ios])
+  const api = useMemo<ExportApi>(() => ({ busy, ios, onCopy, onSave, notify: flash }), [busy, ios])
 
   return (
     <ExportCtx.Provider value={api}>

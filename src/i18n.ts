@@ -83,6 +83,9 @@ const en: Dict = {
   'export.iosHint': 'On iPhone: tap Save → “Save Image”, or long-press the preview to save to Photos.',
   'export.close': 'Close',
 
+  'paste': 'Paste',
+  'paste.empty': 'There is no text to paste',
+  'paste.fail': 'Tap the canvas, press and hold, then choose Paste',
   placeholder: 'Type your text…',
   reset: 'Reset',
   'about.title': 'About',
@@ -189,6 +192,9 @@ const fa: Dict = {
   'export.iosHint': 'روی آیفون: «ذخیره تصویر» را بزنید، یا روی پیش‌نمایش نگه دارید تا در گالری ذخیره شود.',
   'export.close': 'بستن',
 
+  'paste': 'چسباندن متن',
+  'paste.empty': 'متنی برای چسباندن نیست',
+  'paste.fail': 'روی بوم بزنید، انگشت را نگه دارید و «Paste» را انتخاب کنید',
   placeholder: 'متن خود را بنویسید…',
   reset: 'بازنشانی',
   'about.title': 'درباره',

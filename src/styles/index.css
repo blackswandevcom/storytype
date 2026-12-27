@@ -408,6 +408,38 @@ input {
 .stage:not(.editing) .text-box {
   cursor: move;
 }
+/* Only the caret shows while typing starts; both sit in the exact centre. */
+.stage.editing .editable-placeholder {
+  display: none;
+}
+/* An empty line is a tiny target: give press-and-hold (the system's Paste menu) some room. */
+.stage.empty .editable {
+  min-width: 220px;
+  padding: 28px 0;
+  -webkit-touch-callout: default;
+}
+.paste-btn {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - var(--capture-pad) + 32px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 44px;
+  padding: 0 var(--s5);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: var(--fz-md);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.paste-btn:active {
+  background: var(--elevated);
+}
 .frame {
   position: absolute;
   inset: calc(var(--capture-pad) - 12px);
@@ -496,10 +528,10 @@ input {
 }
 .editable-placeholder {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  text-align: center;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
   color: rgba(150, 150, 170, 0.6);
   font-size: 22px;
   pointer-events: none;
