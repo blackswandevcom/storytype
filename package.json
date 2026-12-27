@@ -1,10 +1,10 @@
 {
   "name": "storytype",
   "private": true,
-  "version": "0.3.3",
+  "version": "0.4.0",
   "type": "module",
-  "description": "Type Persian or English, style it richly, export as a tight transparent PNG for Instagram stories. By BlackSwanDev.",
-  "homepage": "https://blackswandevcom.github.io/storytype",
+  "description": "Type Persian or English, style it richly, export as a tight transparent PNG for Instagram stories. By Amirhossein Hosseinpour.",
+  "homepage": "https://amirhp.com/storytype/",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

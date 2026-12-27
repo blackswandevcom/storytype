@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
@@ -10,7 +10,8 @@ import { useAppStore } from '../store/useStore'
 import { hexToRgba } from '../utils/color'
 import { useT } from '../i18n'
 import { SelectionStatePlugin } from '../editor/SelectionStatePlugin'
-import { setFontSize } from '../editor/styleCommands'
+import { MAX_FONT_SIZE, MIN_FONT_SIZE, setFontSize } from '../editor/styleCommands'
+import { useCanvasGestures } from '../hooks/useCanvasGestures'
 import { VerticalSlider } from './ui'
 
 const SOLID: Record<string, string> = { dark: '#0b0b0f', light: '#e9e9ee' }
@@ -79,6 +80,55 @@ function useInkOffset(
   return ink
 }
 
+/**
+ * While typing, shift the text just enough to keep the caret on the visible part
+ * of the canvas (long text, or a canvas made small by the keyboard).
+ */
+function useCaretFollow(
+  stageRef: RefObject<HTMLDivElement | null>,
+  editing: boolean,
+  deps: unknown[]
+) {
+  const [shift, setShift] = useState({ x: 0, y: 0 })
+  const current = useRef(shift)
+  current.current = shift
+  useLayoutEffect(() => {
+    if (!editing) {
+      setShift({ x: 0, y: 0 })
+      return
+    }
+    const follow = () => {
+      const stage = stageRef.current?.getBoundingClientRect()
+      const sel = window.getSelection()
+      if (!stage || !sel?.focusNode || !stageRef.current?.contains(sel.focusNode)) return
+      const range = document.createRange()
+      range.setStart(sel.focusNode, sel.focusOffset)
+      let r = range.getBoundingClientRect()
+      if (!r.height) {
+        const el = sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode.parentElement
+        if (!el) return
+        r = el.getBoundingClientRect()
+      }
+      const old = current.current
+      // How far the caret, without the present shift, is outside the canvas.
+      const fit = (from: number, to: number, lo: number, hi: number) =>
+        to - from > hi - lo || to > hi ? hi - to : from < lo ? lo - from : 0
+      const M = 14
+      const x = fit(r.left - old.x, r.right - old.x, stage.left + M, stage.right - M)
+      const y = fit(r.top - old.y, r.bottom - old.y, stage.top + M, stage.bottom - M)
+      if (Math.abs(x - old.x) > 1 || Math.abs(y - old.y) > 1) setShift({ x, y })
+    }
+    const frame = requestAnimationFrame(follow)
+    document.addEventListener('selectionchange', follow)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('selectionchange', follow)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, ...deps])
+  return shift
+}
+
 export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | null> }) {
   const block = useAppStore((s) => s.block)
   const base = useAppStore((s) => s.base)
@@ -86,7 +136,23 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
   const [editor] = useLexicalComposerContext()
   const selection = useAppStore((s) => s.selection)
   const setSelection = useAppStore((s) => s.setSelection)
+  const pos = useAppStore((s) => s.pos)
+  const panel = useAppStore((s) => s.panel)
   const t = useT()
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [editing, setEditing] = useState(false)
+  const { guides, handlers } = useCanvasGestures(editor, stageRef, editing)
+
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight })
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   const bgColor =
     stage.bg === 'custom' ? stage.color : stage.bg === 'checker' ? undefined : SOLID[stage.bg]
@@ -108,6 +174,12 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
     block.lineHeight,
     text
   )
+
+  const shift = useCaretFollow(stageRef, editing, [text, size, pos, ink, selection.fontSize])
+  // The canvas shrinks for the keyboard or a panel; keep the text's centre on it.
+  const clamp = (v: number, half: number) => Math.max(-half, Math.min(half, v))
+  const x = clamp(pos.x, Math.max(0, size.w / 2 - 16)) + shift.x
+  const y = clamp(pos.y, Math.max(0, size.h / 2 - 28)) + shift.y
 
   const boxStyle: CSSProperties = {
     background: block.boxEnabled ? hexToRgba(block.boxColor, block.boxAlpha) : 'transparent',
@@ -150,13 +222,18 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
     block.direction === 'rtl' ? 'dir-rtl' : block.direction === 'ltr' ? 'dir-ltr' : 'dir-auto'
 
   return (
-    <div className="stage">
-      <div className="stage-scroll">
-        <div
-          className={stage.bg === 'checker' ? 'stage-bg checker' : 'stage-bg'}
-          style={bgColor ? { backgroundColor: bgColor } : undefined}
-          aria-hidden="true"
-        />
+    <div className={editing ? 'stage editing' : 'stage'} ref={stageRef} {...handlers}>
+      <div
+        className={stage.bg === 'checker' ? 'stage-bg checker' : 'stage-bg'}
+        style={bgColor ? { backgroundColor: bgColor } : undefined}
+        aria-hidden="true"
+      />
+      {guides.x && <div className="guide guide-x" />}
+      {guides.y && <div className="guide guide-y" />}
+      <div
+        className="mover"
+        style={{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}
+      >
         <div className="capture" ref={captureRef}>
           <div className="text-box" style={boxStyle}>
             <RichTextPlugin
@@ -165,6 +242,8 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
                   className={`editable ${dirClass}${block.gradientEnabled ? ' has-gradient' : ''}`}
                   style={editableStyle}
                   aria-label="Story text"
+                  onFocus={() => setEditing(true)}
+                  onBlur={() => setEditing(false)}
                 />
               }
               placeholder={<div className="editable-placeholder">{t('placeholder')}</div>}
@@ -172,13 +251,21 @@ export function Stage({ captureRef }: { captureRef: RefObject<HTMLDivElement | n
             />
           </div>
         </div>
+        {/* Outside .capture, so the frame is never part of the exported image. */}
+        {text.trim() && !editing && !panel && (
+          <div className="frame" aria-hidden="true">
+            {['nw', 'ne', 'sw', 'se'].map((c) => (
+              <span key={c} className={`handle handle-${c}`} />
+            ))}
+          </div>
+        )}
       </div>
       <HistoryPlugin />
       <SelectionStatePlugin />
       <VerticalSlider
         value={selection.fontSize}
-        min={3}
-        max={280}
+        min={MIN_FONT_SIZE}
+        max={MAX_FONT_SIZE}
         suffix="px"
         onChange={(v) => {
           setFontSize(editor, v)

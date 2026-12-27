@@ -4,7 +4,7 @@
 
 **Type Persian or English, style it, and export a transparent PNG for your Instagram stories.**
 
-Free & open-source · runs entirely in your browser · by [BlackSwanDev](https://blackswandev.com)
+Free & open-source · runs entirely in your browser · by [Amirhossein Hosseinpour](https://amirhp.com)
 
 </div>
 
@@ -30,6 +30,8 @@ Everything runs client-side. There is no server, no account, and nothing is uplo
 - 🖼️ **Transparent PNG export** — tight-cropped (alpha-trimmed), high-DPI (2×/3×/4×),
   rasterized with [snapdom](https://github.com/zumerlab/snapdom) (falls back to
   html-to-image, then a manual canvas).
+- 👆 **Direct handling** — drag the text to move it, pinch or pull a corner to resize it,
+  tap it to type; every setting shows live on the canvas while you change it.
 - 📱 **iOS-aware delivery** — **Share → “Save Image”** to Photos, long-press-to-save on
   the preview, and copy-to-clipboard (using Safari's synchronous-`Promise` pattern).
 - 🔤 **13 bundled open-source fonts** (all SIL OFL) + an optional **Google Fonts** toggle.
@@ -47,6 +49,12 @@ npm run preview    # serve the production build locally
 
 > The app is served under the `/storytype/` base path (see `vite.config.ts`). If you
 > deploy at a domain root instead, change `base` to `'/'`.
+
+## Usability test
+
+`npm run build && npm run preview`, then
+`PLAYWRIGHT=<path to playwright> node tests/usability.cjs http://localhost:4173/storytype/ webkit`
+(or `chromium`): typing with a simulated keyboard, moving, resizing, sliders, panels and export.
 
 ## Add your own font
 
@@ -96,14 +104,11 @@ GOOGLE_FONTS_API_KEY=xxxx npm run fetch:gfonts
 Google-served fonts render fine but may not embed perfectly on export — **bundled fonts
 are export-safe**.
 
-## Deploy to GitHub Pages / blackswandevcom.github.io/storytype
+## Deploy
 
-`.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to
-`main` (enable Pages → “GitHub Actions” in repo settings).
-
-To serve at **blackswandevcom.github.io/storytype**: host the org site at `blackswandevcom.github.io` and add this
-as a project repo named `storytype` — GitHub then serves it at `blackswandevcom.github.io/storytype`,
-matching the Vite `base`.
+Live at **https://amirhp.com/storytype/**. `.github/workflows/deploy.yml` also publishes
+to GitHub Pages on every push to `main`. Both serve the app under `/storytype/`, matching
+the Vite `base`.
 
 ## Tech
 

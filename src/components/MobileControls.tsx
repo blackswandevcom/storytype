@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import {
   Copy,
@@ -24,6 +24,7 @@ import { Seg } from './ui'
 import { QualityContent } from './QualityButton'
 import { ForceUpdateButton } from './ForceUpdateButton'
 import { useResetStyles } from '../hooks/useResetStyles'
+import { blurActiveEditable } from '../utils/dom'
 import { useExport } from './export/ExportProvider'
 import { TextSection } from './sections/TextSection'
 import { LayoutSection } from './sections/LayoutSection'
@@ -81,14 +82,26 @@ function SettingsContent() {
 
 /**
  * Mobile toolbar: a always-visible horizontal dock of setting groups sitting
- * directly above the font strip. Tapping a group opens a translucent panel
- * anchored to the bottom, so the artwork stays visible while it is adjusted.
+ * directly above the font strip. Tapping a group opens a panel between the canvas
+ * and the dock, so the artwork stays visible while it is adjusted.
  */
 export function MobileControls() {
   const t = useT()
   const { busy, ios, onCopy, onSave } = useExport()
   const resetStyles = useResetStyles()
-  const [openKey, setOpenKey] = useState<string | null>(null)
+  const openKey = useAppStore((s) => s.panel)
+  const setOpenKey = useAppStore((s) => s.setPanel)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenKey(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      setOpenKey(null)
+    }
+  }, [setOpenKey])
 
   const items: DockItem[] = [
     { key: 'text', icon: <TextAa size={SZ} />, label: t('section.text'), content: <TextSection /> },
@@ -142,7 +155,9 @@ export function MobileControls() {
                   it.onActivate()
                   setOpenKey(null)
                 } else {
-                  setOpenKey((k) => (k === it.key ? null : it.key))
+                  // A panel and the keyboard do not fit on a phone together.
+                  blurActiveEditable()
+                  setOpenKey(openKey === it.key ? null : it.key)
                 }
               }}
             >

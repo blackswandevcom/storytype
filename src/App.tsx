@@ -39,6 +39,7 @@ export default function App() {
   const setGoogleFonts = useAppStore((s) => s.setGoogleFonts)
   const setFontsReady = useAppStore((s) => s.setFontsReady)
   const markLoaded = useAppStore((s) => s.markLoaded)
+  const setPanel = useAppStore((s) => s.setPanel)
   const isMobile = useIsMobile()
   useKeyboardInset()
 
@@ -46,45 +47,6 @@ export default function App() {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr'
   }, [lang])
-
-  // Tapping a control or dragging a slider drops the editor's focus, so the
-  // mobile keyboard never reopens behind the panels. Tapping the canvas itself
-  // does the opposite: it starts typing, so the user doesn't have to hunt for
-  // the placeholder.
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as Element | null
-      if (!target) return
-      if (target.closest('.editable')) return
-
-      // Anywhere on the canvas (but not the font-size slider) = start typing.
-      if (target.closest('.stage') && !target.closest('.vslider')) {
-        const editable = document.querySelector<HTMLElement>('.editable')
-        if (!editable) return
-        // The canvas isn't focusable, so the default mousedown action would
-        // immediately pull focus back to <body> and close the keyboard again.
-        e.preventDefault()
-        editable.focus()
-        // Drop the caret at the end so typing continues from existing text.
-        const sel = window.getSelection()
-        if (sel) {
-          const range = document.createRange()
-          range.selectNodeContents(editable)
-          range.collapse(false)
-          sel.removeAllRanges()
-          sel.addRange(range)
-        }
-        return
-      }
-
-      const active = document.activeElement as HTMLElement | null
-      if (active && (active.isContentEditable || active.classList.contains('editable'))) {
-        active.blur()
-      }
-    }
-    document.addEventListener('pointerdown', onDown, true)
-    return () => document.removeEventListener('pointerdown', onDown, true)
-  }, [])
 
   useEffect(() => {
     let alive = true
@@ -127,7 +89,7 @@ export default function App() {
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div className="app">
-        <header className="topbar">
+        <header className="topbar" onClick={() => setPanel(null)}>
           <div className="brand">
             <Logo />
             <div className="brand-text">
@@ -144,7 +106,7 @@ export default function App() {
             <Stage captureRef={captureRef} />
             {isMobile ? (
               // One bottom stack: settings panel, tool dock, then the font strip.
-              // It shifts up by --kb so the keyboard never covers it.
+              // The canvas takes the space that is left, so the text stays in view.
               <div className="mbottom">
                 <MobileControls />
                 <FontStrip />
@@ -160,8 +122,8 @@ export default function App() {
                 <div className="panel-scroll">
                   <Controls />
                   <div className="app-footer">
-                    <a href="https://blackswandev.com" target="_blank" rel="noreferrer">
-                      BlackSwanDev
+                    <a href="https://amirhp.com" target="_blank" rel="noreferrer">
+                      Amirhossein Hosseinpour
                     </a>
                     <span>
                       v{__APP_VERSION__} · build {__BUILD_ID__}

@@ -5,7 +5,7 @@ import { Popover } from './ui'
 import { Logo } from './Logo'
 
 const GITHUB_URL = 'https://github.com/blackswandevcom/storytype'
-const SITE_URL = 'https://blackswandev.com'
+const SITE_URL = 'https://amirhp.com'
 
 export function AboutButton() {
   const t = useT()
@@ -33,7 +33,7 @@ export function AboutButton() {
           <p className="about-desc">{t('about.desc')}</p>
           <div className="about-links">
             <a className="about-link" href={SITE_URL} target="_blank" rel="noreferrer">
-              BlackSwanDev
+              Amirhossein Hosseinpour
               <ArrowSquareOut size={14} />
             </a>
             <a className="about-link" href={GITHUB_URL} target="_blank" rel="noreferrer">

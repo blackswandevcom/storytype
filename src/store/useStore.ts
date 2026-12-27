@@ -74,6 +74,10 @@ interface AppState {
   loaded: Record<string, boolean>
   fontsReady: boolean
   fontModalOpen: boolean
+  /** Open settings panel of the mobile dock. */
+  panel: string | null
+  /** Where the text sits on the canvas, relative to its centre. */
+  pos: { x: number; y: number }
   base: BaseDefaults
   selection: SelectionStyle
   block: BlockStyle
@@ -87,6 +91,8 @@ interface AppState {
   markLoaded: (family: string) => void
   setFontsReady: (v: boolean) => void
   setFontModalOpen: (v: boolean) => void
+  setPanel: (v: string | null) => void
+  setPos: (v: { x: number; y: number }) => void
   setBase: (patch: Partial<BaseDefaults>) => void
   setSelection: (patch: Partial<SelectionStyle>) => void
   setBlock: (patch: Partial<BlockStyle>) => void
@@ -156,6 +162,8 @@ export const useAppStore = create<AppState>()(
       loaded: {},
       fontsReady: false,
       fontModalOpen: false,
+      panel: null,
+      pos: { x: 0, y: 0 },
       base: { ...DEFAULT_BASE },
       selection: { ...DEFAULT_SELECTION },
       block: { ...DEFAULT_BLOCK },
@@ -175,13 +183,15 @@ export const useAppStore = create<AppState>()(
       markLoaded: (family) => set((s) => ({ loaded: { ...s.loaded, [family]: true } })),
       setFontsReady: (fontsReady) => set({ fontsReady }),
       setFontModalOpen: (fontModalOpen) => set({ fontModalOpen }),
+      setPanel: (panel) => set({ panel }),
+      setPos: (pos) => set({ pos }),
       setBase: (patch) => set((s) => ({ base: { ...s.base, ...patch } })),
       setSelection: (patch) => set((s) => ({ selection: { ...s.selection, ...patch } })),
       setBlock: (patch) => set((s) => ({ block: { ...s.block, ...patch } })),
       setStage: (patch) => set((s) => ({ stage: { ...s.stage, ...patch } })),
       setExport: (patch) => set((s) => ({ export: { ...s.export, ...patch } })),
       resetStyles: () =>
-        set({ selection: { ...DEFAULT_SELECTION }, block: { ...DEFAULT_BLOCK } })
+        set({ selection: { ...DEFAULT_SELECTION }, block: { ...DEFAULT_BLOCK }, pos: { x: 0, y: 0 } })
     }),
     {
       name: 'storytype:settings',

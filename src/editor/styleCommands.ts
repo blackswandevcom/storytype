@@ -1,13 +1,18 @@
 import {
+  $getNodeByKey,
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  $isTextNode,
   $setSelection,
+  HISTORY_MERGE_TAG,
+  SKIP_DOM_SELECTION_TAG,
   SKIP_SELECTION_FOCUS_TAG
 } from 'lexical'
 import type { LexicalEditor } from 'lexical'
 import { $patchStyleText } from '@lexical/selection'
 import { hexToRgba } from '../utils/color'
+import { useAppStore } from '../store/useStore'
 import type { SelectionStyle } from '../store/useStore'
 
 /**
@@ -46,9 +51,63 @@ export function applyStyle(editor: LexicalEditor, styles: Record<string, string 
       }
     },
     // Belt-and-braces with the above: suppress Lexical's own rootElement.focus()
-    // during DOM-selection reconciliation for this update.
-    { tag: SKIP_SELECTION_FOCUS_TAG }
+    // during DOM-selection reconciliation for this update. When the user is not
+    // typing, leave the DOM selection alone altogether: on iOS even setting a
+    // range focuses the text and opens the keyboard.
+    { tag: editing ? SKIP_SELECTION_FOCUS_TAG : [SKIP_SELECTION_FOCUS_TAG, SKIP_DOM_SELECTION_TAG] }
   )
+}
+
+/** Forget the selected word, so the next change styles the whole text again. */
+export function clearSelection(editor: LexicalEditor): void {
+  editor.update(() => $setSelection(null), {
+    tag: [HISTORY_MERGE_TAG, SKIP_SELECTION_FOCUS_TAG, SKIP_DOM_SELECTION_TAG]
+  })
+  window.getSelection()?.removeAllRanges()
+}
+
+export const MIN_FONT_SIZE = 3
+export const MAX_FONT_SIZE = 280
+
+export type FontSizes = [key: string, size: number][]
+
+/** Font size of every piece of text, so a resize gesture can scale from its start. */
+export function readFontSizes(editor: LexicalEditor): FontSizes {
+  const fallback = useAppStore.getState().base.fontSize
+  return editor.getEditorState().read(() =>
+    $getRoot()
+      .getAllTextNodes()
+      .map((n) => [n.getKey(), parseFloat(n.getStyle().match(/font-size:\s*([\d.]+)px/)?.[1] ?? '') || fallback])
+  )
+}
+
+/** Scale all text by one factor, keeping the proportions between differently sized words. */
+export function scaleFontSizes(editor: LexicalEditor, sizes: FontSizes, factor: number): void {
+  if (!sizes.length) return
+  const all = sizes.map(([, size]) => size)
+  const f = Math.max(
+    MIN_FONT_SIZE / Math.min(...all),
+    Math.min(MAX_FONT_SIZE / Math.max(...all), factor)
+  )
+  const next = (size: number) => Math.round(size * f * 10) / 10
+  const root = editor.getRootElement()
+  const editing = !!root && root.contains(document.activeElement)
+  editor.update(
+    () => {
+      for (const [key, size] of sizes) {
+        const node = $getNodeByKey(key)
+        if (!$isTextNode(node)) continue
+        const rest = node.getStyle().replace(/font-size:[^;]*;?\s*/g, '').trim()
+        node.setStyle(`${rest}${rest && !rest.endsWith(';') ? ';' : ''}font-size: ${next(size)}px;`)
+      }
+    },
+    {
+      tag: editing
+        ? [HISTORY_MERGE_TAG, SKIP_SELECTION_FOCUS_TAG]
+        : [HISTORY_MERGE_TAG, SKIP_SELECTION_FOCUS_TAG, SKIP_DOM_SELECTION_TAG]
+    }
+  )
+  useAppStore.getState().setSelection({ fontSize: next(sizes[0][1]) })
 }
 
 export function setFontFamily(editor: LexicalEditor, family: string): void {

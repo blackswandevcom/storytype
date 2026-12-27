@@ -5,7 +5,7 @@ type Dict = Record<string, string>
 
 const en: Dict = {
   'app.tagline': 'Persian & English story text → transparent PNG',
-  'app.by': 'by BlackSwanDev',
+  'app.by': 'by Amirhossein Hosseinpour',
 
   'section.canvas': 'Canvas',
   'section.text': 'Text',
@@ -111,7 +111,7 @@ const en: Dict = {
 
 const fa: Dict = {
   'app.tagline': 'متن فارسی و انگلیسی → تصویر PNG شفاف',
-  'app.by': 'ساخته‌ی پیگمنت',
+  'app.by': 'ساخته‌ی امیرحسین حسین‌پور',
 
   'section.canvas': 'بوم',
   'section.text': 'متن',

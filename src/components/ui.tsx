@@ -7,7 +7,7 @@ import type {
   RefObject
 } from 'react'
 import { ColorPicker } from './ColorPicker'
-import { blurActiveEditable } from '../utils/dom'
+import { useIsMobile } from '../hooks/useIsMobile'
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -51,45 +51,50 @@ export function Slider({
   const v = dragging ? local : value
   const pct = max > min ? ((v - min) / (max - min)) * 100 : 0
 
-  function valueFromX(clientX: number): number {
-    const el = trackRef.current
-    if (!el) return v
-    const r = el.getBoundingClientRect()
-    let ratio = (clientX - r.left) / r.width
-    if (getComputedStyle(el).direction === 'rtl') ratio = 1 - ratio
-    ratio = Math.max(0, Math.min(1, ratio))
-    let val = min + ratio * (max - min)
-    val = Math.round(val / step) * step
-    val = Math.max(min, Math.min(max, val))
-    return parseFloat(val.toFixed(4))
-  }
-
   function onPointerDown(e: ReactPointerEvent) {
+    const el = trackRef.current
+    if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return
     e.preventDefault()
-    blurActiveEditable()
-    if (e.pointerType !== 'touch') trackRef.current?.focus()
-    setDragging(true)
-    const first = valueFromX(e.clientX)
-    setLocal(first)
-    onChange(first)
-    // onChange may run a Lexical editor.update() (e.g. font size/weight/outline/shadow
-    // sliders); applyStyle() tags that update with SKIP_SELECTION_FOCUS_TAG so Lexical's
-    // DOM-selection reconciliation doesn't refocus the contentEditable and undo the blur
-    // above, so no re-blur is needed here beyond the one at drag start.
-    const move = (ev: PointerEvent) => {
-      const n = valueFromX(ev.clientX)
+    const touch = e.pointerType === 'touch'
+    // No focus() here: it would drop the word the user selected in the text.
+    const id = e.pointerId
+    const x0 = e.clientX
+    // Measured once: the layout may shift during the drag (keyboard, long text).
+    const r = el.getBoundingClientRect()
+    const commit = (clientX: number) => {
+      const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width))
+      const val = Math.max(min, Math.min(max, Math.round((min + ratio * (max - min)) / step) * step))
+      const n = parseFloat(val.toFixed(4))
       setLocal(n)
       onChange(n)
     }
-    const up = () => {
+    // A finger may only be scrolling the panel, so touch waits for a sideways move or a tap.
+    let active = !touch
+    if (active) {
+      setLocal(value)
+      setDragging(true)
+      commit(x0)
+    }
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      if (!active) {
+        if (Math.abs(ev.clientX - x0) < 4) return
+        active = true
+        setDragging(true)
+      }
+      commit(ev.clientX)
+    }
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      if (!active && ev.type === 'pointerup') commit(ev.clientX)
       setDragging(false)
       window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
     }
     window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
   }
 
   function onKeyDown(e: ReactKeyboardEvent) {
@@ -114,6 +119,8 @@ export function Slider({
         aria-valuemax={max}
         aria-valuenow={v}
         onPointerDown={onPointerDown}
+        // Keeps the focus (and an open keyboard) where it is, and never starts a selection.
+        onMouseDown={(e) => e.preventDefault()}
         onKeyDown={onKeyDown}
       >
         <div className="slider-rail" />
@@ -148,45 +155,38 @@ export function VerticalSlider({
   const [dragging, setDragging] = useState(false)
   const [local, setLocal] = useState(value)
   const v = dragging ? local : value
-  const pct = max > min ? ((v - min) / (max - min)) * 100 : 0
-
-  function valueFromY(clientY: number): number {
-    const el = hitRef.current
-    if (!el) return v
-    const r = el.getBoundingClientRect()
-    let ratio = 1 - (clientY - r.top) / r.height
-    ratio = Math.max(0, Math.min(1, ratio))
-    let val = min + ratio * (max - min)
-    val = Math.round(val / step) * step
-    val = Math.max(min, Math.min(max, val))
-    return parseFloat(val.toFixed(4))
-  }
+  // Squared scale: small sizes get as much of the track as large ones.
+  const pct = max > min ? Math.sqrt(Math.max(0, Math.min(1, (v - min) / (max - min)))) * 100 : 0
 
   function onPointerDown(e: ReactPointerEvent) {
+    const el = hitRef.current
+    if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return
     e.preventDefault()
-    blurActiveEditable()
-    setDragging(true)
-    const first = valueFromY(e.clientY)
-    setLocal(first)
-    onChange(first)
-    // See the matching comment in Slider.onPointerDown: onChange (font size, here)
-    // runs a Lexical editor.update() tagged with SKIP_SELECTION_FOCUS_TAG in
-    // applyStyle(), so it no longer refocuses the contentEditable mid-drag and no
-    // re-blur is needed beyond the one at drag start.
-    const move = (ev: PointerEvent) => {
-      const n = valueFromY(ev.clientY)
+    const id = e.pointerId
+    // Measured once: the layout may shift during the drag (keyboard, long text).
+    const r = el.getBoundingClientRect()
+    const commit = (clientY: number) => {
+      const ratio = Math.max(0, Math.min(1, 1 - (clientY - r.top) / r.height))
+      const val = Math.round((min + ratio * ratio * (max - min)) / step) * step
+      const n = parseFloat(Math.max(min, Math.min(max, val)).toFixed(4))
       setLocal(n)
       onChange(n)
     }
-    const up = () => {
+    setDragging(true)
+    commit(e.clientY)
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId === id) commit(ev.clientY)
+    }
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
       setDragging(false)
       window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
     }
     window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
   }
 
   function onKeyDown(e: ReactKeyboardEvent) {
@@ -212,6 +212,8 @@ export function VerticalSlider({
         aria-valuemax={max}
         aria-valuenow={v}
         onPointerDown={onPointerDown}
+        // Keeps the focus (and an open keyboard) where it is, and never starts a selection.
+        onMouseDown={(e) => e.preventDefault()}
         onKeyDown={onKeyDown}
       >
         <svg className="vslider-svg" viewBox="0 0 40 360" preserveAspectRatio="none" aria-hidden="true">
@@ -256,6 +258,8 @@ export function ColorField({
   const btnRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
+  // On a phone the picker is a bottom sheet, so it never covers the text it colors.
+  const sheet = useIsMobile()
 
   useEffect(() => {
     if (!open) return
@@ -296,7 +300,10 @@ export function ColorField({
         createPortal(
           <>
             <div className="popover-backdrop" onClick={() => setOpen(false)} />
-            <div className="color-pop" style={{ top: pos.top, left: pos.left }}>
+            <div
+              className={sheet ? 'color-pop color-pop-sheet' : 'color-pop'}
+              style={sheet ? undefined : { top: pos.top, left: pos.left }}
+            >
               <ColorPicker value={value} onChange={onChange} />
             </div>
           </>,

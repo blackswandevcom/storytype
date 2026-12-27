@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 
 /**
- * Publish the on-screen keyboard's height as the `--kb` CSS variable so the
- * bottom-docked bars can sit above it.
+ * Keep the app inside the part of the screen the user can see.
  *
- * iOS Safari shrinks only the *visual* viewport when the keyboard opens — the
- * layout viewport (and therefore `100dvh`) stays full height — so a bar pinned
- * to the bottom ends up hidden behind the keyboard. `visualViewport` is the
- * only reliable way to learn the real inset.
+ * iOS Safari does not resize the page when the keyboard opens: it shrinks the
+ * *visual* viewport and may also pan it (`offsetTop`), which pushed the whole
+ * app above the visible area. While the keyboard is open the app is pinned to
+ * the visual viewport through `--vvt` (top) and `--vvh` (height), so the canvas
+ * and the bars always share the visible space. `--kb` is the hidden strip at
+ * the bottom of the layout viewport, for `position: fixed` sheets.
  */
 export function useKeyboardInset(): void {
   useEffect(() => {
@@ -15,19 +16,27 @@ export function useKeyboardInset(): void {
     const root = document.documentElement
     if (!vv) return
 
+    const clear = () => {
+      for (const p of ['--vvt', '--vvh', '--kb']) root.style.removeProperty(p)
+      root.removeAttribute('data-kb')
+    }
     let frame = 0
     const apply = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        // Space hidden below the visual viewport = keyboard (plus any toolbar).
-        const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-        // Ignore hairline rounding so the bar doesn't jitter while scrolling.
-        const open = inset > 24
-        root.style.setProperty('--kb', open ? `${Math.round(inset)}px` : '0px')
-        // iOS draws the autocorrect / spell-check bar *above* the keyboard and
-        // it is not part of visualViewport, so the bars need extra clearance.
-        if (open) root.setAttribute('data-kb', 'open')
-        else root.removeAttribute('data-kb')
+        // Compare heights only: once iOS has panned, `offsetTop` can equal the
+        // keyboard's height, and subtracting it made the keyboard look closed.
+        const hidden = root.clientHeight - vv.height
+        if (hidden < 120 || vv.scale > 1.01) {
+          clear()
+          return
+        }
+        // The page itself never scrolls; undo iOS's scroll-into-view.
+        if (window.scrollY) window.scrollTo(0, 0)
+        root.style.setProperty('--vvt', `${Math.round(vv.offsetTop)}px`)
+        root.style.setProperty('--vvh', `${Math.round(vv.height)}px`)
+        root.style.setProperty('--kb', `${Math.max(0, Math.round(hidden - vv.offsetTop))}px`)
+        root.setAttribute('data-kb', 'open')
       })
     }
 
@@ -38,8 +47,7 @@ export function useKeyboardInset(): void {
       cancelAnimationFrame(frame)
       vv.removeEventListener('resize', apply)
       vv.removeEventListener('scroll', apply)
-      root.style.removeProperty('--kb')
-      root.removeAttribute('data-kb')
+      clear()
     }
   }, [])
 }
